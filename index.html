@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Dijital Servis Kurulum</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f4f5;color:#18181b}
+  main{max-width:460px;margin:0 auto;padding:28px 20px 40px}
+  .logo{display:block;width:210px;margin:4px auto 18px}
+  h1{font-size:24px;text-align:center;margin:0 0 4px}
+  .sub{text-align:center;color:#52525b;margin:0 0 22px;font-size:15px}
+  .card{background:#fff;border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .num{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#ED1F24;color:#fff;font-weight:700;align-items:center;justify-content:center;margin-right:10px}
+  h2{font-size:19px;margin:0 0 12px;display:flex;align-items:center}
+  button{width:100%;border:0;border-radius:14px;padding:20px;font-size:21px;font-weight:700;color:#fff;background:#ED1F24;cursor:pointer}
+  button.b2{background:#0E5E6F}
+  button:disabled{opacity:.55}
+  ol{margin:12px 0 0;padding-left:22px;color:#3f3f46;font-size:15px;line-height:1.55}
+  .bar{height:10px;background:#e4e4e7;border-radius:6px;overflow:hidden;margin-top:12px;display:none}
+  .bar i{display:block;height:100%;width:0;background:#ED1F24;transition:width .2s}
+  .msg{font-size:15px;margin-top:10px;min-height:20px}
+  .err{color:#b91c1c}
+  .ok{color:#15803d;font-weight:600}
+  input{width:100%;font-size:22px;letter-spacing:2px;text-transform:uppercase;padding:14px;border:2px solid #d4d4d8;border-radius:12px;margin-bottom:12px;text-align:center}
+  #kodAlan{display:none}
+  .foot{text-align:center;color:#71717a;font-size:13px;margin-top:20px}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="logo.png" alt="Yalova Shipyard">
+  <h1>Dijital Servis</h1>
+  <p class="sub">Servis telefonu kurulumu · sürüm 0.7.4</p>
+
+  <section class="card">
+    <h2><span class="num">1</span>Uygulamayı indir</h2>
+    <div id="kodAlan">
+      <input id="kod" placeholder="KURULUM KODU" autocomplete="off" autocapitalize="characters">
+    </div>
+    <button id="indir">UYGULAMAYI İNDİR</button>
+    <div class="bar" id="bar"><i id="dolu"></i></div>
+    <div class="msg" id="m1"></div>
+    <ol>
+      <li><b>Eski uygulamayı silme</b>, üstüne kurulacak.</li>
+      <li>İndirme bitince dosyaya dokun.</li>
+      <li>İzin sorarsa <b>Ayarlar → Bu kaynaktan izin ver</b>.</li>
+      <li><b>Güncelle</b> ya da <b>Yükle</b>'ye bas. Play Protect uyarırsa <b>Yine de yükle</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span>Uygulamayı kontrol et</h2>
+    <ol>
+      <li>Uygulamayı aç. Bildirim izni sorarsa <b>İzin ver</b>.</li>
+      <li>Yeni telefonsa giriş yap, şoförün adını ve plakayı yaz.</li>
+      <li><b>Ayarlar → Yetkili ayarları → Bağlantı kontrolü</b>: "Portal bağlantısı çalışıyor, liste güncel" yazmalı.</li>
+      <li><b>Kart testini aç</b>, bir kart okut: kişinin adı çıkmalı.</li>
+      <li>Telefonun tarih ve saati <b>otomatik</b> olmalı.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span>Destek numarasını kaydet</h2>
+    <button class="b2" id="kisi">REHBERE KAYDET</button>
+    <div class="msg" id="m2"></div>
+    <ol>
+      <li>Numara rehberde zaten varsa bu adımı geç.</li>
+      <li>İnen dosyaya dokun, <b>Kişiler</b> ile aç.</li>
+      <li>Kaydetme yeri sorarsa <b>Telefon</b>'u seç.</li>
+    </ol>
+  </section>
+
+  <p class="foot">Yalova Shipyard · yalnız servis telefonları içindir</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const temiz = s => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let kod = temiz(new URLSearchParams(location.hash.slice(1)).get('k'));
+if (!kod) $('kodAlan').style.display = 'block';
+
+function indirBlob(blob, ad) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = ad;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+}
+
+async function al(dosya) {
+  const r = await fetch(dosya, { cache: 'no-store' });
+  if (!r.ok) throw new Error('Dosya bulunamadı (' + r.status + ')');
+  const top = +r.headers.get('content-length') || 0;
+  const rd = r.body.getReader(), parcalar = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    parcalar.push(value); n += value.length;
+    if (top) $('dolu').style.width = Math.round(n * 100 / top) + '%';
+  }
+  const b = new Uint8Array(n); let o = 0;
+  for (const p of parcalar) { b.set(p, o); o += p.length; }
+  return b;
+}
+
+// Dosyalar kurulum koduyla şifrelidir (sifrele.mjs): tuz 16 bayt, iv 12 bayt, veri.
+async function coz(veri, k) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: veri.slice(0, 16), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try { return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: veri.slice(16, 28) }, key, veri.slice(28)); }
+  catch { throw new Error('Kurulum kodu yanlış.'); }
+}
+
+let veri = null;
+$('indir').onclick = async () => {
+  const k = kod || temiz($('kod').value);
+  if (!k) { $('m1').className = 'msg err'; $('m1').textContent = 'Kurulum kodunu yazın ya da QR kodu okutun.'; return; }
+  $('indir').disabled = true; $('bar').style.display = 'block';
+  $('m1').className = 'msg'; $('m1').textContent = 'İndiriliyor…';
+  try {
+    veri = veri || await al('ds.bin');
+    $('m1').textContent = 'Hazırlanıyor…';
+    const apk = await coz(veri, k);
+    indirBlob(new Blob([apk], { type: 'application/vnd.android.package-archive' }), 'DijitalServis.apk');
+    $('m1').className = 'msg ok'; $('m1').textContent = 'İndirildi. Bildirimden ya da İndirilenler\'den dosyaya dokun.';
+  } catch (e) {
+    $('m1').className = 'msg err'; $('m1').textContent = e.message || String(e);
+    if (!kod) $('kodAlan').style.display = 'block';
+    kod = '';
+  } finally { $('indir').disabled = false; }
+};
+
+$('kisi').onclick = async () => {
+  const k = kod || temiz($('kod').value);
+  try {
+    if (!k) throw new Error('Önce yukarıya kurulum kodunu yazın ya da QR kodu okutun.');
+    indirBlob(new Blob([await coz(await al('rehber.bin'), k)], { type: 'text/x-vcard' }), 'Servis-Destek.vcf');
+    $('m2').className = 'msg ok'; $('m2').textContent = 'İndirildi. Dosyaya dokunup Kişiler ile açın.';
+  } catch (e) { $('m2').className = 'msg err'; $('m2').textContent = e.message || String(e); }
+};
+</script>
+</body>
+</html>
